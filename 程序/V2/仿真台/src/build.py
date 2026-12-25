@@ -13,7 +13,7 @@ def inline(*files):
 # 打包装载示例固件、符号表、城市表、界面和仿真脚本的单文件网页。
 if __name__=='__main__':
     # 只打包本次公开的天气时钟固件，防止混入旧版固定配置。
-    image=(base.parents[3]/'firmware/weather-clock-v2.1.hex').read_bytes()
+    image=(base.parents[3]/'firmware/weather-clock-v2.hex').read_bytes()
     data={'images':[None,None,None,base64.b64encode(image).decode()],'symbols':[[],[],[],[]],'cities':{}}
     with (base/'cities.csv').open(encoding='utf-8-sig',newline='') as fh:
         for row in list(csv.reader(fh))[1:]:

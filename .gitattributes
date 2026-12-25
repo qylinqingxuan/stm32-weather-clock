@@ -7,3 +7,4 @@
 *.uvoptx text eol=crlf
 *.hex -text
 *.dbgconf text eol=crlf
+docs/*.png -text

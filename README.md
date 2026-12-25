@@ -1,22 +1,24 @@
-# STM32 智能天气时钟 · V2.1
+# STM32 智能天气时钟 · V2
 
 用 STM32F103C8T6 和 ESP-01S 做一台桌面天气时钟。1.8 英寸彩屏同时显示时间、天气、当天最高和最低温、室内温湿度，右下角还有一只会眨眼、举爱心和睡觉的桌宠。
 
-**V2.1 可以用手机完成配网、选城市和填写心知天气私钥。** 换路由器、搬家或更换密钥时，重新上电连接时钟热点即可，无需修改源码或重新烧录。
+**V2 可以用手机完成配网、选城市和填写心知天气私钥。** 换路由器、搬家或更换密钥时，重新上电连接时钟热点即可，无需修改源码或重新烧录。
 
-[下载 V2.1 固件](https://raw.githubusercontent.com/qylinqingxuan/stm32-weather-clock/main/firmware/weather-clock-v2.1.hex) · [打开 Keil 工程目录](程序/V2.1/) · [配网和故障排查](程序/V2.1/README.md) · [离线仿真台](程序/V2.1/仿真台/)
+[下载 V2 固件](https://raw.githubusercontent.com/qylinqingxuan/stm32-weather-clock/main/firmware/weather-clock-v2.hex) · [打开 Keil 工程目录](程序/V2/) · [配网和故障排查](程序/V2/README.md) · [离线仿真台](程序/V2/仿真台/)
 
-![时钟界面，展示晴天、负温、夜间和生活指数轮播](docs/ui_preview.png)
+![V2 时钟仿真画面，从左到右为晴天、雨天、零下两位数和夜间](docs/ui_preview.png)
 
-*上图为早期版本的字模预览。V2.1 调整了两位负温的间距、摄氏度图标和开机数字字体。*
+[晴天](docs/sun.png) · [雨天](docs/rain.png) · [小雪 −31 ℃](docs/snow.png) · [夜间休眠](docs/night.png)
+
+四幅画面取自 V2 固件在仿真台上输出的 128 × 160 像素屏幕，天气和时间均为模拟数据。第三幅中，左侧是当前气温，右侧橙色和蓝色数字分别是当天最高温与最低温。
 
 ## 第一次使用
 
 ### 1. 烧录
 
-已有同款板子可以直接下载 [weather-clock-v2.1.hex](firmware/weather-clock-v2.1.hex)，用 ST-Link 通过 SWD 烧录，使用 HEX 自带地址并开启校验。自己接线请先看下方引脚表。
+已有同款板子可以直接下载 [weather-clock-v2.hex](firmware/weather-clock-v2.hex)，用 ST-Link 通过 SWD 烧录，使用 HEX 自带地址并开启校验。自己接线请先看下方引脚表。
 
-已有 V2.0 或 V2.1 配置时，请选择仅擦除程序涉及的页。整片擦除会同时删除设备里的 Wi-Fi、城市和私钥。原仓库旧版使用编译时配置，升级后需要重新配网。
+保留现有配网信息时，请选择仅擦除程序涉及的页。整片擦除会同时删除设备里的 Wi-Fi、城市和私钥。
 
 ### 2. 手机配网
 
@@ -31,13 +33,13 @@
 5. 先选省级地区，再选城市。北京、上海、天津、重庆只选一次。粘贴自己的天气私钥，点击「保存并连接」。
 6. 热点断开后看时钟屏幕。设备会试连路由器、查询天气实况，显示 **`Saved`** 才表示配置写入成功。
 
-页面内置 [34 个分组、372 个地点](程序/V2.1/Web/cities.csv)。这些地点曾用测试账号验证过实况接口，具体权限和调用额度取决于个人账号。实况可用也不保证预报和生活指数均可用。
+页面内置 [34 个分组、372 个地点](程序/V2/Web/cities.csv)。这些地点曾用测试账号验证过实况接口，具体权限和调用额度取决于个人账号。实况可用也不保证预报和生活指数均可用。
 
 <br clear="all">
 
 ### 3. 以后怎么改设置
 
-重新上电，看到 `CHANGE WIFI?` 后在约 **18 秒** 内连接时钟热点。无人连接时会继续使用原配置。只想换城市，可以选择沿用已保存的 Wi-Fi，并将私钥框留空。首次从 V2.0 升级时需要补填私钥。
+重新上电，看到 `CHANGE WIFI?` 后在约 **18 秒** 内连接时钟热点。无人连接时会继续使用原配置。只想换城市，可以选择沿用已保存的 Wi-Fi，并将私钥框留空。
 
 | 屏幕提示 | 建议操作 |
 | --- | --- |
@@ -71,20 +73,20 @@
 
 ## 编译和修改
 
-下载整个仓库，打开 [weather_clock.uvprojx](程序/V2.1/weather_clock.uvprojx)，选择 `Target 1`，执行 Rebuild。工程使用 Keil MDK 5、ARM Compiler 5.06 update 5 和 STM32F1xx_DFP 2.2.0。输出文件在 `程序/V2.1/Obj/weather_clock.hex`。
+下载整个仓库，打开 [weather_clock.uvprojx](程序/V2/weather_clock.uvprojx)，选择 `Target 1`，执行 Rebuild。工程使用 Keil MDK 5、ARM Compiler 5.06 update 5 和 STM32F1xx_DFP 2.2.0。输出文件在 `程序/V2/Obj/weather_clock.hex`。
 
 | 想修改什么 | 从哪里开始 |
 | --- | --- |
-| 主循环、采样与刷新 | [user/main.c](程序/V2.1/user/main.c) |
-| 界面布局、负温与摄氏度图标 | [App/QDTFT.c](程序/V2.1/App/QDTFT.c) |
-| 配网热点密码 | [App/setup_ap.h](程序/V2.1/App/setup_ap.h) 中的 `SETUP_PASS`，建议 8～16 位字母或数字 |
-| 网页、城市列表 | [Web/index.template.html](程序/V2.1/Web/index.template.html) 和 [Web/cities.csv](程序/V2.1/Web/cities.csv) |
-| 热点、扫描和联网校验 | [App/setup.c](程序/V2.1/App/setup.c) |
-| 手机提交的数据如何解析 | [App/provision.c](程序/V2.1/App/provision.c) |
-| 断电保存与旧版迁移 | [App/settings.c](程序/V2.1/App/settings.c) |
-| ESP 串口指令和天气请求 | [Hardware/esp8266.c](程序/V2.1/Hardware/esp8266.c) |
+| 主循环、采样与刷新 | [user/main.c](程序/V2/user/main.c) |
+| 界面布局、负温与摄氏度图标 | [App/QDTFT.c](程序/V2/App/QDTFT.c) |
+| 配网热点密码 | [App/setup_ap.h](程序/V2/App/setup_ap.h) 中的 `SETUP_PASS`，建议 8～16 位字母或数字 |
+| 网页、城市列表 | [Web/index.template.html](程序/V2/Web/index.template.html) 和 [Web/cities.csv](程序/V2/Web/cities.csv) |
+| 热点、扫描和联网校验 | [App/setup.c](程序/V2/App/setup.c) |
+| 手机提交的数据如何解析 | [App/provision.c](程序/V2/App/provision.c) |
+| 断电保存与旧版迁移 | [App/settings.c](程序/V2/App/settings.c) |
+| ESP 串口指令和天气请求 | [Hardware/esp8266.c](程序/V2/Hardware/esp8266.c) |
 
-中文 C 源码和头文件沿用 GBK，网页和 Python 使用 UTF-8。修改前确认编辑器编码。网页已压缩并嵌入固件，直接编译无需安装前端工具。改过模板或城市表后，在 `程序/V2.1` 目录运行 `python Tools/pack.py`，然后重新编译。
+中文 C 源码和头文件沿用 GBK，网页和 Python 使用 UTF-8。修改前确认编辑器编码。网页已压缩并嵌入固件，直接编译无需安装前端工具。改过模板或城市表后，在 `程序/V2` 目录运行 `python Tools/pack.py`，然后重新编译。
 
 ### 64 KiB 如何分配
 
@@ -98,20 +100,21 @@
 
 ## 没有板子也能试
 
-下载仓库并解压，用桌面浏览器打开 [天气时钟仿真台.html](程序/V2.1/仿真台/天气时钟仿真台.html)。选择 V2.1，在虚拟手机上选 `Guest`，Wi-Fi 密码留空，城市选北京，私钥填 `DemoKey`。预设已内嵌本次发布的 `firmware/weather-clock-v2.1.hex`。
+下载仓库并解压，用桌面浏览器打开 [天气时钟仿真台.html](程序/V2/仿真台/天气时钟仿真台.html)。选择 V2，在虚拟手机上选 `Guest`，Wi-Fi 密码留空，城市选北京，私钥填 `DemoKey`。预设已内嵌本次发布的 `firmware/weather-clock-v2.hex`。
 
-仿真台模拟屏幕、串口和网络响应，适合检查程序流程。真实射频、供电、传感器温漂和账号权限仍需要实板验证。只想看手机界面，可直接打开 [Web/index.html](程序/V2.1/Web/index.html)，离线体验请使用虚构凭据。
+仿真台模拟屏幕、串口和网络响应，适合检查程序流程。真实射频、供电、传感器温漂和账号权限仍需要实板验证。只想看手机界面，可直接打开 [Web/index.html](程序/V2/Web/index.html)，离线体验请使用虚构凭据。
 
-重新编译后，在 `程序/V2.1` 目录运行以下测试。浏览器测试需要 Python、GCC、Playwright 和 Chrome，固件仿真需要 Node.js。
+重新编译后，在 `程序/V2` 目录运行以下测试。浏览器测试需要 Python、GCC、Playwright 和 Chrome，固件仿真需要 Node.js。
 
 ```sh
 python Tests/run.py --browser
 node Tests/simulator.cjs
 ```
 
-## 旧版本与资料
+## 版本说明
 
-- [V1.0 原工程](程序/V1.0/) 保留编译前填写配置的做法，供对照学习。请勿提交个人的 `secrets.h`。
-- [早期开发笔记](docs/notes.md) 记录原版的串口、显示和计时问题。V2.1 的配网与内存布局以本文及当前源码为准。
-- 天气数据与天气图标来自 [心知天气](https://seniverse.yuque.com/hyper_data/api_v3)。项目保留 [MIT 许可证](LICENSE)，第三方库及素材遵循各自的授权条款。
+[旧版 V1.0](程序/V1.0/) 需要在编译前填写配置。现在的 V2 支持手机配网、选城市和填写天气私钥，配网页显示的 V2.1 是同一版固件的内部编号。
 
+[开发笔记](docs/notes.md) · [心知天气 API 与图标](https://seniverse.yuque.com/hyper_data/api_v3) · [MIT 许可证](LICENSE)
+
+第三方库及素材遵循各自的授权条款。

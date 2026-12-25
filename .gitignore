@@ -51,3 +51,4 @@ Desktop.ini
 **/secrets.h
 **/Obj/
 **/__pycache__/
+!/firmware/weather-clock-v2.hex

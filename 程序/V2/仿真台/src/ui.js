@@ -4,7 +4,7 @@ const show=(id,on=true)=>$(id).hidden=!on;
 const data=JSON.parse($('data').textContent);
 const workerURL=URL.createObjectURL(new Blob([$('cpu-code').textContent],{type:'text/javascript'}));
 const sim=new Worker(workerURL);
-const names=['','V1.0 · 固定配置','V2.0 · 手机配网','V2.1 · 自填天气密钥'];
+const names=['','V1.0 · 固定配置','旧版 · 手机配网','V2 · 自填天气密钥'];
 let version=3,fwName=names[3],fileHandle=null,generation=0,state=null,panel='events',env={},busy=false;
 let log=[],toastTimer,token=0,requestMap=new Map(),session=0,lastLCD=null;
 let manual=false,visiting=false,loaded=false,ack=false,prevAP='',activeFrame=null;
