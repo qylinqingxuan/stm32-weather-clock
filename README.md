@@ -16,7 +16,7 @@
 
 ### 1. 烧录
 
-已有同款板子可以直接下载 [weather-clock-v2.hex](firmware/weather-clock-v2.hex)，用 ST-Link 通过 SWD 烧录，使用 HEX 自带地址并开启校验。自己接线请先看下方引脚表。
+已有同款板子可以直接下载 [weather-clock-v2.hex](firmware/weather-clock-v2.hex)，用 ST-Link 通过 SWD 烧录，使用 HEX 自带地址并开启校验。自己接线请先看[下方引脚表](#硬件接线)。
 
 保留现有配网信息时，请选择仅擦除程序涉及的页。整片擦除会同时删除设备里的 Wi-Fi、城市和私钥。
 
