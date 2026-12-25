@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; frame-src 'self' blob:; img-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="color-scheme" content="light">
+<title>时钟实验室 · STM32 天气时钟仿真台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232d60eb'/%3E%3Cpath d='M4 17h5l4-9 5 16 4-10 2 3h4' stroke='white' fill='none' stroke-linejoin='round' stroke-width='2.3'/%3E%3C/svg%3E">
+<style>/*@style*/</style>
+</head>
+<body>
+<!-- 页头、固件和运行控制区。 -->
+<header class="top">
+  <div class="page topline">
+    <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#2c61ed"/><path d="M5 19h6l4-11 5.5 20L25 15l2 4h4" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>时钟实验室</div>
+    <div class="subtitle">STM32 天气时钟仿真台</div>
+    <div class="spacer"></div>
+    <div class="local"><i data-i="shield"></i>本地离线</div>
+    <button class="plain" id="help"><i data-i="help"></i>使用说明</button>
+    <button class="plain onlyicon" id="fullscreen" title="全屏显示" aria-label="全屏显示"><i data-i="expand"></i></button>
+  </div>
+</header>
+<!-- 虚拟板卡、运行状态和手机配网页。 -->
+<main class="page">
+  <div class="toolbar">
+    <div class="tool-group firmware-tools">
+      <div class="switch" aria-label="点击烧录示例固件">
+        <button id="v3" title="烧录 V2.1，手机填写天气私钥" class="selected"><i data-i="chip"></i>V2.1</button>
+      </div>
+      <button class="primary" id="pick" title="导入 Keil HEX、AXF、ELF 或 BIN"><i data-i="upload"></i>烧录文件</button>
+      <button id="reread" class="thin" title="从磁盘读取最新的编译结果" hidden><i data-i="sync"></i>重载</button>
+      <input type="file" id="file" accept=".hex,.bin,.axf,.elf" hidden>
+      <button id="policy" class="plain onlyicon" title="烧录设置" aria-label="烧录设置"><i data-i="down"></i></button>
+    </div>
+    <span class="divider"></span>
+    <div class="tool-group control-tools">
+      <button class="thin" id="pause"><i data-i="pause"></i><span>暂停</span></button>
+      <button class="thin" id="reset" title="重新启动虚拟单片机，保留 Flash"><i data-i="reset"></i>复位</button>
+      <button class="thin onlyicon" id="step" title="单步执行一条指令" aria-label="单步执行" hidden><i data-i="step"></i></button>
+      <button class="thin" id="skip" title="让程序继续执行 10 秒虚拟时间"><i data-i="forward"></i><span>10 s</span></button>
+      <label class="speed"><select id="speed" aria-label="仿真速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select><i data-i="down"></i></label>
+    </div>
+    <div class="spacer"></div>
+    <button id="env" class="outlined"><i data-i="sliders"></i>仿真环境<b id="faultDot" hidden></b></button>
+  </div>
+  <div class="workspace">
+    <div class="left">
+      <section class="bench" aria-label="硬件仿真区">
+        <div class="bench-head">
+          <div class="run" id="run"><b></b><span>启动中</span></div>
+          <div id="fw" class="fw">V2.1 · 自填天气密钥</div>
+          <span class="spacer"></span>
+          <span id="time" class="mono">00:00:00.0</span>
+          <button class="glass" id="zoom" title="放大屏幕" aria-label="放大屏幕"><i data-i="zoom"></i><span>放大 LCD</span></button>
+        </div>
+        <div class="circuit-center">
+          <div class="devices" id="devices">
+            <!--@hardware-->
+            <canvas width="128" height="160" id="lcd" aria-label="ST7735 实时像素画面"></canvas>
+          </div>
+        </div>
+        <div class="bench-foot">
+          <span><i data-i="chip"></i><b id="cpuBadge">Cortex-M3</b></span>
+          <span><i data-i="wifi"></i><b id="netBadge">等待模块</b></span>
+          <span><i data-i="thermo"></i><b id="dhtBadge">24 °C · 56%</b></span>
+          <span><i data-i="sun"></i><b id="lightBadge">100%</b></span>
+        </div>
+        <div class="banner" id="banner" hidden><span id="errorMsg"></span><button id="recover">复位</button></div>
+      </section>
+      <section class="inspect card">
+        <nav class="tabs">
+          <button data-tab="events" class="active"><i data-i="terminal"></i>运行日志</button>
+          <button data-tab="core">CPU</button>
+          <button data-tab="memory">Flash</button>
+          <button data-tab="io">引脚与总线</button>
+          <div class="spacer"></div>
+          <button id="breakBtn" class="plain" hidden>设置断点</button>
+          <div id="logActions">
+            <select id="filter" aria-label="日志类别"><option value="">全部事件</option><option value="at">ESP-AT</option><option value="phone">手机</option><option value="net">联网</option><option value="flash">Flash</option><option value="io">外设</option><option value="error">错误</option></select>
+            <button id="saveLog" class="plain onlyicon" aria-label="保存日志" title="下载脱敏事件日志"><i data-i="download"></i></button>
+            <button id="clearLog" class="plain onlyicon" title="清空日志" aria-label="清空日志"><i data-i="trash"></i></button>
+          </div>
+        </nav>
+        <div class="panel" id="events" tabindex="0" aria-label="事件记录"></div>
+        <div class="panel" id="core" hidden></div>
+        <div class="panel" id="memory" hidden></div>
+        <div class="panel" id="io" hidden></div>
+      </section>
+    </div>
+    <section class="mobile card">
+      <div class="mobile-head"><h2><i data-i="phone"></i>虚拟手机</h2><span class="spacer"></span><small id="phoneStatus">未连接</small>
+        <button id="back" class="plain onlyicon" title="断开热点并返回手机首页" aria-label="断开热点" hidden><i data-i="unlink"></i></button>
+      </div>
+      <div class="mobile-body">
+        <div class="handset" id="handset">
+          <div class="glassface">
+            <div class="statusline"><span id="phoneTime">09:41</span><b></b><span><i data-i="signal"></i><i id="pWifi" data-i="wifi"></i><i data-i="battery"></i></span></div>
+            <div class="home" id="home">
+              <svg class="waves" viewBox="0 0 320 580" preserveAspectRatio="none" aria-hidden="true">
+                <defs><linearGradient id="wash" x1="0" x2="0.8" y1="0" y2="1"><stop stop-color="#f2f8ff"/><stop offset="1" stop-color="#b6dafe"/></linearGradient><linearGradient id="wave" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#87bdff"/><stop offset="1" stop-color="#417bfb"/></linearGradient></defs>
+                <path fill="url(#wash)" d="M0 0H320V580H0Z"/><circle cx="281" cy="142" r="115" fill="#fff" opacity=".22"/>
+                <path d="M0 458 Q100 370 176 406 T320 336V580H0Z" fill="#a5ceff"/>
+                <path d="M0 397Q134 420 187 471 T320 445V580H0Z" fill="url(#wave)"/>
+                <path d="M0 552Q68 488 179 500T320 425V580H0Z" fill="#306bea" opacity=".45"/>
+              </svg>
+              <div class="homeinner">
+                <div class="halo"><div class="wifi-logo"><i data-i="wifi"></i></div></div>
+                <h3 id="homeTitle">正在查找热点</h3>
+                <p id="homeSub">等待时钟开启配网服务</p>
+                <div class="join" id="join" hidden>
+                  <div class="apline"><i data-i="wifi"></i><strong id="apName">WeatherClock</strong><i data-i="lock"></i></div>
+                  <div id="manualJoin" hidden><input id="apKey" placeholder="输入 LCD 显示的密码" autocomplete="off" type="password" maxlength="64" aria-label="配网热点密码"></div>
+                  <button class="primary" id="connect">连接热点并打开网页</button>
+                  <button id="joinMode" class="plain">手动输入热点密码</button>
+                </div>
+                <div id="homeNote" class="homeNote" hidden></div>
+                <div id="homeErr" role="status"></div>
+              </div>
+            </div>
+            <div class="browser" id="browser" hidden>
+              <div class="urlbar"><i data-i="globe"></i><span>192.168.4.1</span><button class="plain onlyicon" id="refresh" title="刷新配网页面" aria-label="刷新配网页面"><i data-i="sync"></i></button></div>
+              <div id="portalBox"></div>
+            </div>
+            <div class="phone-bar"></div>
+          </div>
+        </div>
+      </div>
+      <div class="mobile-tip" id="mobileTip"><i data-i="info"></i><span>选 <b>Guest</b> 免密，其他网络任选 8～63 位模拟密码。天气私钥可随意填几个字母，请勿输入真实凭据。</span></div>
+    </section>
+  </div>
+  <footer><span id="fileLine"></span><span id="exportNote">可拖入 HEX、AXF、ELF 或 BIN 文件</span></footer>
+</main>
+<dialog id="dialog">
+  <div class="dlg-head"><h2 id="dlgTitle"></h2><button class="plain onlyicon" id="close" aria-label="关闭"><i data-i="close"></i></button></div>
+  <div id="dlgBody">
+    <article id="helpContent" hidden>
+      <h3>先试 V2.1</h3>
+      <p>等 LCD 出现 <code>FIRST SETUP</code>，在虚拟手机上连接热点。可以一键加入，也可以照着 LCD 输入热点密码。手机会向固件请求配网页面。</p>
+      <p>选择 <b>Virtual_24</b> 或 <b>书房 Wi-Fi</b>，输入任意 8～63 位虚构密码。也可选 <b>Guest</b> 并留空密码。选择省市，输入虚构的字母作为模拟私钥 后保存。仿真台使用本地数据，设置里可模拟密钥错误。看到 LCD 显示 <code>Saved</code> 代表固件已回读验证配置。等它继续启动，就能看到时钟、天气与桌宠。</p>
+      <p>按“复位”保留虚拟 Flash。手机暂不连接，等待固件自动联网，或按“10 s”两次快进。若想更换城市，在启动窗口内重新连接热点。</p>
+      <h3>切换版本和烧录</h3>
+      <p>点击 V2.1 即可重新烧录本次公开的固件。点“烧录文件”选择自己用 Keil 重新编译的 <code>Obj\weather_clock.hex</code> 或 <code>.axf</code>，也支持 ELF、BIN 和拖放。原始 BIN 从 <code>0x08000000</code> 开始。重载时会重新读取文件，浏览器若未保留文件句柄，请再次选择。</p>
+      <p>默认烧录会清空虚拟 Flash，点烧录按钮旁的箭头可改成保留最后两页。刷新或关闭网页后，虚拟配置会丢失。请只使用模拟密码和可信固件。</p>
+      <h3>观察程序</h3>
+      <p>点击开发板、ESP、传感器或屏幕可查看相关信息。暂停后可单步执行。仿真环境中可修改传感器与天气数据，模拟故障，或拨快 RTC 触发固件刷新。改变 RTC 和快进有区别，快进会继续执行其间的程序。</p>
+      <p>在 CPU 页签点击“设置断点”。选 <code>main</code> 并“复位后运行”，程序会在主函数首条指令前暂停。导入带函数符号的 AXF 可以按函数名选断点。HEX、BIN 需要从同次编译的 MAP 文件查地址。</p>
+      <p class="muted">连线表示通信关系，彩色焊盘与“引脚与总线”标出了实际信号。网页解释执行工程使用的 Thumb / Thumb-2 指令。外设、Wi-Fi、时间和天气服务均为本地模型。速度为目标倍率，时序和射频需上板验证。切换到后台会暂停。</p>
+    </article>
+    <article id="envContent" hidden>
+      <h3>室内传感器 <small>DHT11 · PA6</small></h3>
+      <label class="range">温度<input id="temp" type="range" min="0" max="50" value="24"><output></output></label>
+      <label class="range">湿度<input id="rh" type="range" min="20" max="90" value="56"><output></output></label>
+      <h3>天气服务 <small>模拟数据</small></h3>
+      <div class="formrow"><label for="sky">天气现象</label>
+        <select id="sky"><option value="0">晴</option><option value="4">多云</option><option value="9">阴</option><option value="11">雷阵雨</option><option value="13">小雨</option><option value="15">大雨</option><option value="23">中雪</option><option value="30">雾</option><option value="31">霾</option></select>
+      </div>
+      <label class="range">室外温度<input id="outside" type="range" min="-35" max="45" value="22"><output></output></label>
+      <p class="muted">修改后在下次采样或请求时生效。已进入时钟界面时，可把 RTC 拨快 10 分钟触发实况刷新。</p>
+      <h3>虚拟时钟 <small>UTC+8</small></h3>
+      <div class="btns" id="rtcTools"><button data-rtc="600">RTC +10 分钟</button><button data-hour="23">跳至 23:00</button><button data-hour="8">跳至 08:00</button></div>
+      <div class="formrow"><label for="hour">启动校时</label><select id="hour"><option value="-1">取电脑时间</option><option value="12">白天 12:00</option><option value="23">夜间 23:00</option></select></div>
+      <h3>故障模拟</h3>
+      <div class="formrow"><label for="failure">仿真条件</label><select id="failure"><option value="normal">正常运行</option><option value="esp">ESP-01S 无应答</option><option value="legacy">旧版 AT，无 UDP</option><option value="scan">扫描列表为空</option><option value="wifi">路由器拒绝连接</option><option value="offline">TCP 连接失败</option><option value="denied">地点无权限</option><option value="key">API 密钥错误</option><option value="weather">天气数据无效</option><option value="dht">DHT11 无响应</option><option value="flash">Flash 擦写失败</option></select></div>
+      <p class="muted">可先选择故障并复位。模拟器保留故障选项，直到恢复默认。</p>
+      <div class="bottom-actions"><button class="thin" id="defaultEnv">恢复默认</button><button class="outlined" id="applyReset">应用并复位</button><button class="primary" id="applyEnv">应用环境</button></div>
+    </article>
+    <article id="policyContent" hidden>
+      <label class="check"><input type="checkbox" id="keep">烧录时保留末尾 2 KB 的虚拟 Flash</label>
+      <p>适用于 V2.0 和 V2.1 的两页配置。新旧镜像都没有覆盖这个区域时才保留。单独复位总会保留虚拟 Flash，关闭网页会清空模拟数据。</p>
+      <div class="bottom-actions"><button class="outlined danger" id="erase">清除虚拟配置并复位</button><button class="primary" id="policyDone">完成</button></div>
+    </article>
+    <article id="breakContent" hidden>
+      <p id="where"></p>
+      <div class="formrow" id="funcRow"><label for="func">函数入口</label><select id="func"></select></div>
+      <div class="formrow"><label for="addr">Flash 地址</label><input id="addr" spellcheck="false" maxlength="10" placeholder="0x0800…" autocomplete="off"></div>
+      <p class="muted" id="brHint"></p>
+      <p class="muted">断点命中一次后自动清除。复位后运行可观察开机过程，并保留当前虚拟 Flash。暂停期间浏览器的表单仍可能超时。</p>
+      <p id="brError" role="status"></p>
+      <div class="bottom-actions"><button class="thin" id="clearBreak">清除断点</button><button class="outlined" id="onReboot">复位后运行</button><button class="primary" id="setBreak">设置断点</button></div>
+    </article>
+    <article id="zoomContent" hidden>
+      <canvas id="large" width="128" height="160" aria-label="放大的 LCD 画面"></canvas>
+      <div class="bottom-actions"><span class="muted">128 × 160 · RGB565</span><button id="screenshot" class="outlined"><i data-i="download"></i>保存屏幕 PNG</button></div>
+    </article>
+  </div>
+</dialog>
+<div id="drop" hidden><div><i data-i="upload"></i>松开即可烧录本地固件</div></div>
+<div id="toast" role="status" hidden></div>
+<!-- 由 build.py 填入示例固件数据、Worker 代码和页面脚本。 -->
+<script id="data" type="application/json">/*@data*/</script>
+<script id="cpu-code" type="text/plain">/*@worker*/</script>
+<script>/*@ui*/</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天气时钟 · 设置</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{background:#e8f2f7;color:#143654;font:16px system-ui;margin:0;padding:4vh 12px}
+main{max-width:410px;margin:auto;background:white;border-radius:24px;overflow:hidden;box-shadow:0 12px 40px #18548614}
+header{background:linear-gradient(120deg,#c7e9ff,#e6f8ff);padding:24px}
+svg{float:right;width:82px}
+h1{font-size:24px;margin:6px 0 0}
+small,footer,aside{font-size:13px;color:#496578}
+section{padding:21px}
+label{font-weight:600;font-size:15px;display:block}
+input,select,button{font:inherit;color:inherit;width:100%;border:0;border-radius:12px;background:#eff5f8;padding:12px;min-width:0;height:47px}
+input,select{margin:8px 0 17px}
+input{display:block}
+button{color:white;background:#096aba;font-weight:600;cursor:pointer}
+button:disabled{opacity:.6}
+#refresh,#eye{float:right;width:auto;padding:0 4px;color:#096aba;background:none;height:22px;font-size:14px}
+#pw{padding-right:60px}
+div{display:flex;gap:8px}
+#prov{width:42%;flex-grow:1}
+#city{width:58%}
+p{color:#a0390f;font-size:14px;margin:10px 0}
+p:empty,[hidden]{display:none}
+footer{text-align:center;padding:15px 0}
+aside{text-align:center;color:#096aba;padding:9px}
+</style>
+<main><header>
+<svg viewBox="0 0 96 76" aria-hidden="true"><circle cx="64" cy="27" r="24" fill="#ffb632"/><path fill="#fff" d="M20 70a17 17 0 0 1-3-34 25 25 0 0 1 48 1 17 17 0 1 1 3 33Z"/><path stroke="#163753" stroke-width="4" stroke-linecap="round" fill="none" d="M30 46v3m22-3v3m-16 5q5 6 10 0"/></svg>
+<small>智能天气时钟　V2.1</small><h1>设置天气时钟</h1></header>
+<aside id="demo" hidden>离线体验 · 示例网络，请用虚构密码和密钥</aside>
+<section>
+<button id="refresh">重新扫描</button>
+<label for="nets">附近的 Wi-Fi <small> · 2.4 GHz</small></label>
+<select id="nets"></select>
+<input id="manual" hidden placeholder="输入隐藏的 Wi-Fi 名称" aria-label="手动输入网络名" maxlength="32" autocomplete="off">
+<article id="password"><button id="eye">显示</button><label for="pw">Wi-Fi 密码</label>
+<input id="pw" autocomplete="new-password" type="password" maxlength="63" placeholder="开放网络可留空">
+</article>
+<label for="prov">天气城市</label>
+<div><select id="prov" aria-label="省份"></select><select id="city" aria-label="城市"></select></div>
+<label for="key">心知天气私钥 <small>· API Key</small></label>
+<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="首次使用请填入自己的私钥">
+<button id="save">保存并连接</button>
+<p id="msg" role="status"></p>
+</section></main>
+<footer>请在心知天气控制台复制私钥</footer>
+<script>
+const $=id=>document.getElementById(id),demo=location.hostname!='192.168.4.1',nets=$('nets'),manual=$('manual'),pw=$('pw'),prov=$('prov'),city=$('city'),save=$('save'),refresh=$('refresh'),msg=$('msg')
+// 学习注释 打包时填入省份和城市，网页选项值与固件城市表使用相同下标。
+const groups='@CITIES@'.split('|').map(g=>g.split(','))
+const key=$('key')
+const option=(s,t,v)=>s.add(new Option(t,v))
+option(prov,'选择省份','')
+groups.forEach((g,i)=>option(prov,g[0],i))
+// 学习注释 先选省份，再列出可选城市；只有一个地点时自动选中。
+prov.onchange=()=>{
+ city.length=0
+ let k=prov.value,n=0
+ if(k!=='' )for(let i=0;i<k;i++)n+=groups[i].length-1
+ let a=k===''?[]:groups[k].slice(1)
+ if(a.length!=1)option(city,'选择城市','')
+ a.forEach((s,i)=>option(city,s,n+i))
+ city.hidden=a.length==1
+ city.disabled=!a.length
+}
+prov.onchange()
+function mode(){manual.hidden=nets.value!='*';$('password').hidden=nets.value=='keep'}
+nets.onchange=()=>{mode();pw.value='';pw.type='password';$('eye').textContent='显示'}
+$('eye').onclick=function(){let b=pw.type=='password';pw.type=b?'text':'password';this.textContent=b?'隐藏':'显示'}
+// 学习注释 请求时钟热点上的本地接口，超时后允许重试。
+async function call(path,opts){
+ let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),19000)
+ try{
+  let r=await fetch(path,Object.assign({signal:ctrl.signal},opts))
+  if(!r.ok)throw Error()
+  return await r.text()
+ }finally{clearTimeout(timer)}
+}
+// 学习注释 读取附近网络；第一行若带 @，同时恢复上次选中的城市。
+async function scan(){
+ refresh.disabled=save.disabled=true
+ let old=nets.value
+ nets.length=0
+ option(nets,'正在扫描…','')
+ msg.textContent=''
+ let lines=[]
+ try{
+  let raw=demo?'1,-40,6,家的 Wi-Fi\n1,-55,1,Studio_2.4G\n0,-68,11,Guest':await call('/scan')
+  lines=raw.split('\n').filter(Boolean)
+ }catch(e){}
+ nets.length=0
+ let keep=lines.length&&lines[0][0]=='@'
+ // 学习注释 只读取密钥存在标记，输入框始终由用户自己填写。
+ key.required=true
+ if(keep){
+  let [id,stored]=lines.shift().slice(1).split(',').map(Number),pos=id
+  key.required=!stored
+  option(nets,'沿用已保存的 Wi-Fi','keep')
+  if(prov.value==='')for(let [i,g] of groups.entries()){
+   if(pos<g.length-1){prov.value=i;prov.onchange();city.value=id;break}
+   pos-=g.length-1
+  }
+ }else option(nets,lines.length?'请选择网络':'未发现网络','')
+ key.placeholder=key.required?'首次使用请填入自己的私钥':'已保存，留空沿用，填写可更换'
+ for(let row of lines){
+  let [lock,rssi,ch,...parts]=row.split(','),s=parts.join(',')
+  option(nets,s+'  ·  '+(+rssi>=-55?'强':+rssi>=-72?'中':'弱')+(lock=='0'?' · 开放':''),'@'+s)
+ }
+ option(nets,'手动输入其他网络','*')
+ if(old)nets.value=old
+ if(nets.selectedIndex<0)nets.selectedIndex=0
+ if(!lines.length&&!keep){nets.value='*';msg.textContent='可重新扫描或手动输入 2.4 GHz 网络。'}
+ if(nets.value!=old)pw.value=''
+ mode()
+ refresh.disabled=save.disabled=false
+}
+refresh.onclick=scan
+// 学习注释 按 UTF-8 字节数检查输入，然后以换行分隔字段提交。
+save.onclick=async()=>{
+ let keep=nets.value=='keep',s=manual.hidden?nets.value.slice(1):manual.value,p=pw.value,c=city.value
+ let tell=t=>msg.textContent=t
+ if(!s||new Blob([s]).size>32)return tell('请选择网络，名称最长 32 字节。')
+ if(p&&(new Blob([p]).size<8||new Blob([p]).size>63))return tell('密码请填写 8 到 63 字节，开放网络可留空。')
+ if(c==='')return tell('请先选择省份和城市。')
+ let api=key.value.trim()
+ if(!api&&key.required)return tell('请填写心知天气私钥。')
+ if(api&&!/^[A-Za-z0-9._~-]{1,40}$/.test(api))return tell('密钥格式有误，请检查后重新粘贴。')
+ let name=city.options[city.selectedIndex].text
+ if(demo)return tell('模拟完成 · '+s+' / '+name+'，未发送数据。')
+ refresh.disabled=save.disabled=true
+ tell('正在提交，请保持连接。')
+ try{
+  let res=await call('/save',{method:'POST',headers:{'X-Clock':'2'},body:c+'\n'+api+'\n'+(keep?'KEEP':s+'\n'+p)})
+  if(res!='OK')throw Error()
+  key.value=pw.value=''
+  tell('时钟已收到设置，热点将断开。请看屏幕确认联网和保存结果。')
+ }catch(e){
+  tell('未收到确认，请查看时钟屏幕。若仍显示热点，可重试。')
+  refresh.disabled=save.disabled=false
+ }
+}
+if(demo){$('demo').hidden=false;save.textContent='模拟保存并连接'}
+scan()
+</script></html>

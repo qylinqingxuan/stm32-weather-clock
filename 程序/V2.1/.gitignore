@@ -1,0 +1,13 @@
+/App/secrets.h
+/Obj/
+/Listings/
+*.lst
+*.uvguix.*
+*.map
+*.axf
+*.hex
+*.log
+*.bin
+/build_log*.txt
+/flash_log.txt
+__pycache__/

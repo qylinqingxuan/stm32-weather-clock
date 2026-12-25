@@ -1,0 +1,9 @@
+程序/** -text
+*.md text eol=lf
+*.c text eol=crlf
+*.h text eol=crlf
+*.s text eol=crlf
+*.uvprojx text eol=crlf
+*.uvoptx text eol=crlf
+*.hex -text
+*.dbgconf text eol=crlf

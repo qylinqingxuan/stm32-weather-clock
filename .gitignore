@@ -47,3 +47,7 @@ Desktop.ini
 程序/keilkill.bat
 程序/build_log*.txt
 程序/flash_log.txt
+
+**/secrets.h
+**/Obj/
+**/__pycache__/
